@@ -1,0 +1,80 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual Phone</title><style>
+body{background:#10121a;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;font-family:sans-serif}
+#phone{width:340px;height:640px;max-height:94vh;background:linear-gradient(160deg,#2b3a67,#141a2e);border-radius:36px;border:6px solid #000;overflow:hidden;position:relative;color:#fff;display:flex;flex-direction:column}
+#status{display:flex;justify-content:space-between;padding:10px 18px;font-size:13px}
+.screen{flex:1;display:none;flex-direction:column;padding:14px;overflow:auto}
+.screen.active{display:flex}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:30px;text-align:center}
+.app{cursor:pointer;font-size:12px}.icon{font-size:34px;background:rgba(255,255,255,.14);border-radius:18px;padding:12px 0;margin-bottom:5px}
+button{padding:11px 18px;border:0;border-radius:20px;background:#5b8def;color:#fff;cursor:pointer;margin:6px}
+input{flex:1;padding:11px;border-radius:18px;border:0}
+.row{display:flex;gap:6px}iframe{flex:1;border:0;border-radius:12px;background:#fff;width:100%}
+video{width:100%;border-radius:14px;background:#000}
+#gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#gallery img{width:100%;height:95px;object-fit:cover;border-radius:10px}
+.msg{background:rgba(255,255,255,.15);padding:9px 12px;border-radius:14px;margin:5px 0;max-width:85%}
+.me{align-self:flex-end;background:#5b8def}.back{align-self:flex-start;background:rgba(255,255,255,.2)}
+</style></head><body><div id="phone">
+<div id="status"><span id="clock"></span><span id="batt">🔋</span></div>
+
+<div class="screen active" id="home"><h2 style="text-align:center" id="bigclock"></h2>
+<div class="apps">
+<div class="app" onclick="openApp('browser')"><div class="icon">🌐</div>Chrome</div>
+<div class="app" onclick="openApp('ai')"><div class="icon">✨</div>AI Chat</div>
+<div class="app" onclick="openApp('camera')"><div class="icon">📷</div>Camera</div>
+<div class="app" onclick="openApp('album')"><div class="icon">🖼️</div>Album</div>
+</div></div>
+
+<div class="screen" id="browser"><button class="back" onclick="openApp('home')">← Home</button>
+<div class="row"><input id="url" value="https://example.com"><button onclick="go()">Go</button></div>
+<iframe id="frame" src="https://example.com"></iframe>
+<p style="font-size:12px;opacity:.8">কিছু website এই ছোট browser এ খুলতে চায় না, তখন ফাঁকা দেখাবে।</p></div>
+
+<div class="screen" id="ai"><button class="back" onclick="openApp('home')">← Home</button>
+<div id="chat" style="flex:1;display:flex;flex-direction:column;overflow:auto">
+<div class="msg">হ্যালো! আমি এই phone এর AI। এখনো আসল AI এর সাথে জোড়া হয়নি, তাই শুধু তোমার কথা ফিরিয়ে বলবো।</div></div>
+<div class="row"><input id="aiInput" placeholder="লিখো..."><button onclick="sendAI()">পাঠাও</button></div></div>
+
+<div class="screen" id="camera"><button class="back" onclick="openApp('home')">← Home</button>
+<video id="vid" autoplay playsinline></video>
+<button onclick="startCam()">Camera চালু করো</button>
+<button onclick="snap()">📸 ছবি তোলো</button>
+<p id="camMsg" style="font-size:13px"></p></div>
+
+<div class="screen" id="album"><button class="back" onclick="openApp('home')">← Home</button>
+<h3>Album</h3><div id="gallery"></div>
+<p id="albumMsg" style="font-size:13px;opacity:.85"></p></div>
+</div>
+<script>
+function tick(){let d=new Date();let t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+document.getElementById('clock').textContent=t;document.getElementById('bigclock').textContent=t;}
+tick();setInterval(tick,10000);
+if(navigator.getBattery)navigator.getBattery().then(function(b){
+function u(){document.getElementById('batt').textContent='🔋 '+Math.round(b.level*100)+'%';}
+u();b.onlevelchange=u;});
+function openApp(id){document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+document.getElementById(id).classList.add('active');if(id==='album')loadAlbum();}
+function go(){let u=document.getElementById('url').value.trim();
+if(!u.startsWith('http'))u='https://'+u;document.getElementById('frame').src=u;}
+function sendAI(){let i=document.getElementById('aiInput');if(!i.value.trim())return;
+let c=document.getElementById('chat');
+c.innerHTML+='<div class="msg me">'+i.value+'</div>';
+c.innerHTML+='<div class="msg">তুমি বললে: '+i.value+'</div>';i.value='';c.scrollTop=c.scrollHeight;}
+let stream=null;
+function startCam(){navigator.mediaDevices.getUserMedia({video:true}).then(function(s){
+stream=s;document.getElementById('vid').srcObject=s;
+document.getElementById('camMsg').textContent='Camera চালু হয়েছে।';
+}).catch(function(){document.getElementById('camMsg').textContent='Camera এর অনুমতি পাওয়া যায়নি।';});}
+function snap(){let v=document.getElementById('vid');if(!stream){alert('আগে camera চালু করো');return;}
+let c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+c.getContext('2d').drawImage(v,0,0);
+let photos=JSON.parse(localStorage.getItem('vphone_photos')||'[]');
+photos.unshift(c.toDataURL('image/jpeg',0.7));
+try{localStorage.setItem('vphone_photos',JSON.stringify(photos));
+document.getElementById('camMsg').textContent='✅ ছবি Album এ save হয়েছে, আসল gallery তে যায়নি।';}
+catch(e){document.getElementById('camMsg').textContent='জায়গা ভরে গেছে, পুরনো ছবি মুছতে হবে।';}}
+function loadAlbum(){let photos=JSON.parse(localStorage.getItem('vphone_photos')||'[]');
+document.getElementById('gallery').innerHTML=photos.map(function(p){return '<img src="'+p+'">';}).join('');
+document.getElementById('albumMsg').textContent=photos.length?photos.length+'টা ছবি আছে। Website বন্ধ করে আবার এলেও থাকবে।':'এখনো কোনো ছবি নেই। Camera দিয়ে তোলো।';}
+</script></body></html>
