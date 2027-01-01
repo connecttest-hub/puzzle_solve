@@ -1,0 +1,81 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connect Chat</title><style>
+body{margin:0;font-family:sans-serif;background:#0b141a;color:#e9edef}
+#app{max-width:430px;margin:0 auto;height:100vh;display:flex;flex-direction:column;background:#111b21}
+header{background:#202c33;padding:14px 16px;font-size:19px;font-weight:bold;display:flex;justify-content:space-between;align-items:center}
+button{border:0;border-radius:20px;padding:10px 16px;background:#00a884;color:#fff;cursor:pointer}
+input{padding:12px;border-radius:22px;border:0;background:#2a3942;color:#fff;flex:1}
+.screen{display:none;flex:1;flex-direction:column;overflow:hidden}.screen.active{display:flex}
+#setup{padding:24px;gap:14px;justify-content:center;text-align:center}
+.contact{padding:15px 16px;border-bottom:1px solid #222d34;cursor:pointer;display:flex;gap:12px;align-items:center}
+.avatar{width:46px;height:46px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-size:20px}
+#msgs{flex:1;overflow:auto;padding:14px;background:#0b141a;display:flex;flex-direction:column}
+.msg{max-width:78%;padding:8px 11px;border-radius:9px;margin:3px 0;background:#202c33;align-self:flex-start;word-wrap:break-word}
+.me{background:#005c4b;align-self:flex-end}
+.row{display:flex;gap:8px;padding:10px;background:#202c33}
+.small{font-size:13px;opacity:.8;word-break:break-all}
+</style></head><body><div id="app">
+<header><span>💬 Connect</span><span id="myName"></span></header>
+
+<div class="screen" id="setup"><h2>তোমার নাম কি?</h2>
+<input id="nameInput" placeholder="নাম লিখো">
+<button onclick="saveName()">শুরু করো</button></div>
+
+<div class="screen" id="list">
+<div style="padding:14px"><div class="small">তোমার link, এইটা পাঠালে সে তোমার contact এ যোগ হবে:</div>
+<div class="small" id="myLink"></div>
+<button onclick="copyLink()" style="margin-top:8px">Link copy করো</button></div>
+<div id="contacts" style="overflow:auto"></div>
+<p class="small" style="padding:14px" id="emptyMsg"></p></div>
+
+<div class="screen" id="chat">
+<div class="contact"><button onclick="show('list')" style="background:#2a3942">←</button>
+<div class="avatar" id="chatAvatar"></div><b id="chatName"></b>
+<span style="margin-left:auto">📞 🎥</span></div>
+<div id="msgs"></div>
+<div class="row"><input id="msgInput" placeholder="Message লিখো" onkeydown="if(event.key==='Enter')send()">
+<button onclick="send()">➤</button></div></div>
+</div>
+<script>
+let DB="https://brain-boom-puzzle-default-rtdb.firebaseio.com";
+let me=JSON.parse(localStorage.getItem('connect_me')||'null');
+let contacts=JSON.parse(localStorage.getItem('connect_contacts')||'[]');
+let current=null,poller=null;
+function show(id){document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+document.getElementById(id).classList.add('active');}
+function saveName(){let n=document.getElementById('nameInput').value.trim();if(!n)return;
+me={id:'u'+Math.random().toString(36).slice(2,9),name:n};
+localStorage.setItem('connect_me',JSON.stringify(me));init();}
+function copyLink(){navigator.clipboard.writeText(document.getElementById('myLink').textContent);
+alert('Copy হয়েছে!');}
+function roomId(a,b){return [a,b].sort().join('_');}
+function renderContacts(){let box=document.getElementById('contacts');
+box.innerHTML=contacts.map(function(c,i){
+return '<div class="contact" onclick="openChat('+i+')"><div class="avatar">'+c.name[0]+'</div><div><b>'+c.name+'</b><div class="small">Chat করতে চাপ দাও</div></div></div>';}).join('');
+document.getElementById('emptyMsg').textContent=contacts.length?'':'এখনো কোনো contact নেই। তোমার link টা কাউকে পাঠাও, সে খুললেই যোগ হবে।';}
+function openChat(i){current=contacts[i];show('chat');
+document.getElementById('chatName').textContent=current.name;
+document.getElementById('chatAvatar').textContent=current.name[0];
+loadMsgs();clearInterval(poller);poller=setInterval(loadMsgs,2000);}
+function loadMsgs(){if(!current)return;
+fetch(DB+'/connectchat/'+roomId(me.id,current.id)+'.json').then(function(r){return r.json();})
+.then(function(data){let arr=data?Object.values(data):[];
+arr.sort(function(a,b){return a.at-b.at;});
+document.getElementById('msgs').innerHTML=arr.map(function(m){
+return '<div class="msg'+(m.from===me.id?' me':'')+'">'+m.text+'</div>';}).join('');
+let box=document.getElementById('msgs');box.scrollTop=box.scrollHeight;}).catch(function(){});}
+function send(){let i=document.getElementById('msgInput');if(!i.value.trim()||!current)return;
+let msg={from:me.id,name:me.name,text:i.value.trim(),at:Date.now()};i.value='';
+fetch(DB+'/connectchat/'+roomId(me.id,current.id)+'.json',{method:'POST',
+headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)}).then(loadMsgs);}
+function init(){document.getElementById('myName').textContent=me.name;
+let link=location.href.split('?')[0]+'?add='+me.id+'&name='+encodeURIComponent(me.name);
+document.getElementById('myLink').textContent=link;
+let q=new URLSearchParams(location.search);
+if(q.get('add')&&q.get('add')!==me.id){
+let c={id:q.get('add'),name:q.get('name')||'Friend'};
+if(!contacts.some(function(x){return x.id===c.id;})){contacts.push(c);
+localStorage.setItem('connect_contacts',JSON.stringify(contacts));}}
+renderContacts();show('list');}
+if(me)init();else show('setup');
+</script></body></html>
